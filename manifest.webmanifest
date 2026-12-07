@@ -1,0 +1,10 @@
+{
+  "name": "PikminWish 花農許願池",
+  "short_name": "花農許願池",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101a18",
+  "theme_color": "#17251f",
+  "lang": "zh-Hant",
+  "icons": []
+}

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17251f">
+  <meta name="description" content="PikminWish 花農許願池">
+  <title>🌱 花農許願池</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="sparkles">✨　🌸　🌱</div>
+    <div class="brand">PIKMIN WISHING</div>
+    <h1>🌱 花農許願池</h1>
+    <p class="subtitle">留下你的願望，花農幫你實現。</p>
+    <div class="account">
+      <span id="nicknameText">LINE 顯示名稱：設定中</span>
+      <button class="btn btn-ghost" id="editNicknameBtn">修改名稱</button>
+      <span id="authText" class="muted">正在建立使用者身分…</span>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="主要導覽">
+    <button class="tab active" data-tab="wishes">🌱 許願池</button>
+    <button class="tab" data-tab="history">🕰️ 歷史許願</button>
+    <button class="tab" data-tab="dex">🌸 花朵圖鑑</button>
+    <button class="tab" data-tab="updates">📜 更新日誌</button>
+  </nav>
+
+  <main class="container">
+    <section id="panel-wishes" class="tab-panel">
+      <section class="panel">
+        <h2>🌱 新增願望</h2>
+        <form id="wishForm">
+          <label for="flowerSearch">花種（必填）</label>
+          <input id="flowerSearch" type="search" placeholder="🔍 輸入關鍵字搜尋花種" autocomplete="off">
+          <select id="flowerSelect" required><option value="">請先選擇花種</option></select>
+          <p class="hint">花種只能從圖鑑現有花種選擇；請先搜尋，再從選單選取。</p>
+          <label>可收花時間區間</label>
+          <div class="time-grid">
+            <div><small>開始</small><div class="inline"><select id="startHour"></select><span>:</span><select id="startMinute"></select></div></div>
+            <div><small>結束</small><div class="inline"><select id="endHour"></select><span>:</span><select id="endMinute"></select></div></div>
+          </div>
+          <label for="wishSource">訂單來源</label>
+          <select id="wishSource"><option value="LINE">LINE</option><option value="DC">DC</option></select>
+          <label for="wishNote">留言（選填）</label>
+          <textarea id="wishNote" rows="3" maxlength="500" placeholder="例如：希望白花收、可配合時間等"></textarea>
+          <button class="btn btn-primary full" type="submit">🌱 新增願望卡</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><h2>🌸 許願區</h2><button class="collapse" data-collapse="openWishes">收合 ▾</button></div>
+        <div id="openWishes">
+          <div class="filter-row">
+            <span class="filter-label">訂單來源</span>
+            <button class="chip active" data-source="ALL">全部</button>
+            <button class="chip" data-source="DC">DC</button>
+            <button class="chip" data-source="LINE">LINE</button>
+          </div>
+          <div class="filter-row">
+            <button class="chip active" data-open-filter="all">顯示所有訂單</button>
+            <button class="chip" data-open-filter="mine">僅顯示自己發的訂單</button>
+            <button class="chip" data-open-filter="available">目前可接訂單</button>
+          </div>
+          <div id="openWishList" class="cards"><div class="empty">載入中…</div></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><h2>🌱 待完成區</h2><button class="collapse" data-collapse="pendingWishes">收合 ▾</button></div>
+        <div id="pendingWishes">
+          <div class="filter-row">
+            <button class="chip active" data-pending-filter="all">顯示所有訂單</button>
+            <button class="chip" data-pending-filter="mine">僅顯示自己接的訂單</button>
+          </div>
+          <p class="hint">大家都看得到進度，但只有接單花農可以按「完成分享」。</p>
+          <div id="pendingWishList" class="cards"><div class="empty">載入中…</div></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><h2>✨ 已完成區</h2><span class="hint">完成後 1 小時自動刪除分享內容</span></div>
+        <div id="completedList" class="cards"><div class="empty">目前沒有完成分享</div></div>
+      </section>
+    </section>
+
+    <section id="panel-history" class="tab-panel hidden">
+      <section class="panel"><h2>🕰️ 歷史許願</h2><p class="hint">花朵｜花農 → 許願者｜是否完成｜時間</p><div id="historyList" class="cards"><div class="empty">尚無歷史紀錄</div></div></section>
+    </section>
+
+    <section id="panel-dex" class="tab-panel hidden">
+      <section class="panel">
+        <h2>🌸 花朵圖鑑</h2>
+        <div class="stats"><label>精華上限 <input id="nectarCap" type="number" min="0" value="40"></label><label>花瓣上限 <input id="petalCap" type="number" min="0" value="200"></label></div>
+        <input id="dexSearch" type="search" placeholder="🔍 搜尋花種，例如：玫瑰、櫻花、鬱金香">
+        <div class="filter-row" id="dexStatusFilters">
+          <button class="chip active" data-dex-status="all">全部</button><button class="chip" data-dex-status="missing">只看缺花</button><button class="chip" data-dex-status="full">只看已滿</button><button class="chip" data-dex-status="no-nectar">只缺精華</button><button class="chip" data-dex-status="no-petal">只缺花瓣</button><button class="chip" data-dex-status="none">完全沒有</button>
+        </div>
+        <div class="filter-row" id="dexColorFilters"><span class="filter-label">顏色</span><button class="chip" data-color="白">🤍 白</button><button class="chip" data-color="黃">💛 黃</button><button class="chip" data-color="紅">❤️ 紅</button><button class="chip" data-color="藍">💙 藍</button><button class="chip" data-color="混色">🌈 混色</button><button class="chip" data-color="隨意色">🎨 隨意色</button></div>
+        <div class="filter-row"><button class="chip" id="newFlowerBtn">🌸 本月新花</button><button class="chip" id="subFlowerBtn">🌹 本月副花</button></div>
+        <div id="flowerDex" class="dex-grid"><div class="empty">載入圖鑑中…</div></div>
+      </section>
+      <section class="panel">
+        <h2>🤖 AI 圖鑑匯入</h2>
+        <p class="hint">先將截圖交給 AI 辨識，再將 JSON 貼到下方。匯入前會預覽，不會直接覆蓋既有資料。</p>
+        <textarea id="aiJson" rows="8" placeholder='[{"name":"玫瑰","color":"紅","nectar":0,"petal":0}]'></textarea>
+        <div class="button-row"><button class="btn btn-light" id="previewJsonBtn">解析預覽</button><button class="btn btn-primary" id="applyJsonBtn" disabled>套用到圖鑑</button></div>
+        <pre id="jsonPreview" class="preview"></pre>
+      </section>
+    </section>
+
+    <section id="panel-updates" class="tab-panel hidden">
+      <section class="panel"><h2>📜 更新日誌</h2><p class="hint">PikminWish Rebuild｜獨立重製版</p><div class="log-item"><b>v0.1.0｜重製架構建立</b><p>建立獨立 Supabase 架構、主要頁面與核心資料模型。</p></div></section>
+    </section>
+  </main>
+
+  <footer>© 2026 PikminWish Rebuild｜非官方玩家交流工具，與 Nintendo、Niantic 無關。</footer>
+
+  <dialog id="nicknameDialog" class="modal">
+    <form method="dialog" id="nicknameForm">
+      <h3>設定 LINE 顯示名稱</h3>
+      <input type="hidden" id="nicknamePlatform" value="LINE">
+      <input id="nicknameInput" maxlength="40" placeholder="請輸入你的 LINE 顯示名稱" required>
+      <div class="button-row"><button class="btn btn-light" value="cancel">稍後</button><button class="btn btn-primary" id="saveNicknameBtn" value="save">儲存名稱</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="acceptDialog" class="modal">
+    <form method="dialog"><h3>確認接單？</h3><p>接單後願望卡會被鎖定並移至待完成區，避免重複接單。</p><input type="hidden" id="acceptWishId"><div class="button-row"><button class="btn btn-light" value="cancel">取消</button><button class="btn btn-primary" id="confirmAcceptBtn" value="accept">確認接單</button></div></form>
+  </dialog>
+
+  <dialog id="shareDialog" class="modal wide">
+    <form method="dialog" id="shareForm">
+      <h3>完成分享</h3><p class="hint">輸入採收資訊與分享地點；座標可貼上多行。</p>
+      <label for="harvestNote">採收資訊</label><input id="harvestNote" placeholder="例如：印度、8朵、首花時間、隨意收">
+      <div class="filter-row" id="harvestQuickTags"><button type="button" class="chip">白花/櫻花收</button><button type="button" class="chip">隨意收</button><button type="button" class="chip">勿分享</button><button type="button" class="chip">座標已偏移</button><button type="button" class="chip" id="clearHarvest">清空</button></div>
+      <label for="coordinates">分享地點／座標（可多行）</label><textarea id="coordinates" rows="7" placeholder="每行一組座標或地點連結"></textarea>
+      <button type="button" class="btn btn-light" id="formatCoordinates">整理座標格式</button>
+      <div class="button-row"><button class="btn btn-light" value="cancel">取消</button><button class="btn btn-primary" id="submitShareBtn" value="submit">送出完成</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" class="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
