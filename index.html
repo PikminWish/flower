@@ -27,6 +27,7 @@
     <button class="tab" data-tab="history">🕰️ 歷史許願</button>
     <button class="tab" data-tab="dex">🌸 花朵圖鑑</button>
     <button class="tab" data-tab="updates">📜 更新日誌</button>
+    <button class="tab hidden" id="adminTab" data-tab="admin">⚙️ 管理後台</button>
   </nav>
 
   <main class="container">
@@ -43,8 +44,6 @@
             <div><small>開始</small><div class="inline"><select id="startHour"></select><span>:</span><select id="startMinute"></select></div></div>
             <div><small>結束</small><div class="inline"><select id="endHour"></select><span>:</span><select id="endMinute"></select></div></div>
           </div>
-          <label for="wishSource">訂單來源</label>
-          <select id="wishSource"><option value="LINE">LINE</option><option value="DC">DC</option></select>
           <label for="wishNote">留言（選填）</label>
           <textarea id="wishNote" rows="3" maxlength="500" placeholder="例如：希望白花收、可配合時間等"></textarea>
           <button class="btn btn-primary full" type="submit">🌱 新增願望卡</button>
@@ -110,6 +109,30 @@
         <div class="button-row"><button class="btn btn-light" id="previewJsonBtn">解析預覽</button><button class="btn btn-primary" id="applyJsonBtn" disabled>套用到圖鑑</button></div>
         <pre id="jsonPreview" class="preview"></pre>
       </section>
+    </section>
+
+    <section id="panel-admin" class="tab-panel hidden">
+      <section class="panel">
+        <h2>⚙️ 花種管理後台</h2>
+        <p class="hint">只有指定管理員可使用。新增或修改月份花種後，需手動發布才會顯示在一般使用者的圖鑑與許願選單。</p>
+        <div class="stats"><label>目前已發布月份 <strong id="publishedMonthLabel">尚未發布</strong></label><label>準備發布月份 <input id="adminMonth" type="month"></label></div>
+        <div class="button-row"><button class="btn btn-primary" id="publishMonthBtn">發布此月份</button><button class="btn btn-light" id="reloadAdminFlowersBtn">重新載入</button></div>
+      </section>
+      <section class="panel">
+        <h3 id="flowerEditorTitle">新增花種</h3>
+        <form id="adminFlowerForm">
+          <input type="hidden" id="adminFlowerId">
+          <label for="adminFlowerName">花種名稱</label><input id="adminFlowerName" required maxlength="100" placeholder="例如：玫瑰">
+          <label for="adminFlowerColor">顏色</label><select id="adminFlowerColor"><option>白</option><option>黃</option><option>紅</option><option>藍</option><option>混色</option><option>隨意色</option></select>
+          <div class="stats"><label>精華 <input id="adminNectar" type="number" min="0" value="0"></label><label>花瓣 <input id="adminPetals" type="number" min="0" value="0"></label></div>
+          <label for="adminFlowerCategory">分類</label><select id="adminFlowerCategory"><option value="regular">一般花種（不綁月份）</option><option value="new">本月新花</option><option value="sub">本月副花</option></select>
+          <label for="adminFlowerMonth">所屬月份（新花／副花必填）</label><input id="adminFlowerMonth" type="month">
+          <label><input id="adminFlowerActive" type="checkbox" checked> 啟用</label>
+          <div class="button-row"><button class="btn btn-primary" type="submit">儲存花種</button><button class="btn btn-light" type="button" id="resetFlowerFormBtn">清空表單</button></div>
+        </form>
+      </section>
+      <section class="panel"><h3>花種清單</h3><div id="adminFlowerList" class="cards"><div class="empty">載入中…</div></div></section>
+      <section class="panel"><h3>管理員身分設定</h3><p class="hint">首次設定時，請先在這個網站完成匿名登入，複製下方 UID，再到 Supabase SQL Editor 執行 README 提供的管理員設定 SQL。</p><code id="adminUidText">尚未取得 UID</code></section>
     </section>
 
     <section id="panel-updates" class="tab-panel hidden">

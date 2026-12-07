@@ -8,7 +8,7 @@
     ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
     : null;
 
-  let user = null, profile = null, flowers = [], wishes = [], shares = [], previewRows = [];
+  let user = null, profile = null, flowers = [], wishes = [], shares = [], previewRows = [], publishedMonth = null;
   let sourceFilter = "ALL", openFilter = "all", pendingFilter = "all", dexStatus = "all", dexColor = "";
   let identityReady = false;
   const $ = id => document.getElementById(id);
@@ -131,15 +131,17 @@
       $("openWishList").innerHTML='<div class="empty">尚未設定 Supabase。請檢查 js/config.js。</div>';
       flowers=[];wishes=[];renderDex();return;
     }
-    const [fr,wr,sr]=await Promise.all([
+    const [fr,wr,sr,pr]=await Promise.all([
       sb.from("flowers").select("*").eq("is_active",true).order("sort_order").order("name"),
       sb.from("wishes").select("*, flower:flowers(id,name,color), requester:profiles!wishes_requester_id_fkey(nickname), farmer:profiles!wishes_farmer_id_fkey(nickname)").in("status",["open","accepted"]).order("created_at",{ascending:false}),
-      sb.from("harvest_shares").select("*, wish:wishes(flower:flowers(name,color)), farmer:profiles!harvest_shares_farmer_id_fkey(nickname)").order("created_at",{ascending:false})
+      sb.from("harvest_shares").select("*, wish:wishes(flower:flowers(name,color)), farmer:profiles!harvest_shares_farmer_id_fkey(nickname)").order("created_at",{ascending:false}),
+      sb.from("flower_month_publication").select("published_month").eq("singleton",true).maybeSingle()
     ]);
     if(fr.error)console.error("flowers",fr.error);
     if(wr.error)console.error("wishes",wr.error);
     if(sr.error)console.error("shares",sr.error);
-    flowers=fr.data||[];wishes=wr.data||[];shares=sr.data||[];
+    publishedMonth=pr.data?.published_month||null;
+    flowers=(fr.data||[]).filter(f=>!f.month_key||f.month_key===publishedMonth);wishes=wr.data||[];shares=sr.data||[];
     filterFlowerOptions();renderDex();renderWishes();renderShares();renderHistory();
   }
   function renderShares() {
@@ -170,7 +172,7 @@
     const payload={id:user.id,nickname,platform:"LINE",updated_at:new Date().toISOString()};
     const {data,error}=await sb.from("profiles").upsert(payload).select().single();
     if(error){console.error(error);return toast("名稱儲存失敗："+error.message);}
-    profile=data;$("nicknameDialog").close();updateAccount();toast("LINE 顯示名稱已儲存");
+    profile=data;$("nicknameDialog").close();updateAccount();adminVisible();toast("LINE 顯示名稱已儲存");
   });
   function updateAccount() {
     $("nicknameText").textContent=`LINE 顯示名稱：${profile?.nickname||"尚未設定"}`;
@@ -182,7 +184,7 @@
     if(!await requireLogin())return;
     const flowerId=$("flowerSelect").value;
     if(!flowerId)return toast("請從圖鑑選擇花種");
-    const payload={flower_id:flowerId,requester_id:user.id,source:$("wishSource").value,
+    const payload={flower_id:flowerId,requester_id:user.id,source:"LINE",
       start_time:$("startHour").value+":"+$("startMinute").value,
       end_time:$("endHour").value+":"+$("endMinute").value,note:$("wishNote").value.trim()};
     const {error}=await sb.from("wishes").insert(payload);
@@ -238,6 +240,56 @@
     await loadData();toast("圖鑑匯入完成");
   });
 
+  function adminVisible() {
+    const yes=!!profile?.is_admin;
+    $("adminTab").classList.toggle("hidden",!yes);
+    if(yes){$("adminUidText").textContent=user?.id||"";loadAdminFlowers();loadPublishedMonth();}
+  }
+  async function loadPublishedMonth(){
+    const {data,error}=await sb.from("flower_month_publication").select("published_month,published_at").eq("singleton",true).maybeSingle();
+    if(error){console.error(error);return;}
+    publishedMonth=data?.published_month||null;
+    $("publishedMonthLabel").textContent=publishedMonth||"尚未發布";
+  }
+  async function loadAdminFlowers(){
+    if(!profile?.is_admin)return;
+    const {data,error}=await sb.from("flowers").select("*").order("month_key",{ascending:false}).order("name");
+    if(error){$("adminFlowerList").textContent=error.message;return;}
+    $("adminFlowerList").innerHTML=(data||[]).length?(data||[]).map(f=>`<article class="wish-card"><b>${esc(f.name)}｜${esc(f.color||"")}</b><div class="meta">${f.month_key?`${esc(f.month_key)}｜${f.month_category==="new"?"本月新花":"本月副花"}`:"一般花種"}｜精華 ${f.nectar}｜花瓣 ${f.petals}｜${f.is_active?"啟用":"停用"}</div><div class="button-row"><button class="btn btn-light" data-edit-flower="${f.id}">編輯</button><button class="btn btn-ghost" data-delete-flower="${f.id}">刪除</button></div></article>`).join(""):'<div class="empty">尚無花種資料</div>';
+    document.querySelectorAll("[data-edit-flower]").forEach(b=>b.addEventListener("click",()=>{
+      const f=data.find(x=>x.id===b.dataset.editFlower);if(!f)return;
+      $("adminFlowerId").value=f.id;$("adminFlowerName").value=f.name;$("adminFlowerColor").value=f.color||"混色";
+      $("adminNectar").value=f.nectar||0;$("adminPetals").value=f.petals||0;$("adminFlowerCategory").value=f.month_category||"regular";
+      $("adminFlowerMonth").value=f.month_key||"";$("adminFlowerActive").checked=!!f.is_active;$("flowerEditorTitle").textContent="修改花種";
+      $("adminFlowerForm").scrollIntoView({behavior:"smooth"});
+    }));
+    document.querySelectorAll("[data-delete-flower]").forEach(b=>b.addEventListener("click",async()=>{
+      if(!confirm("確定刪除此花種？若已有訂單，系統會改為停用而非實際刪除。"))return;
+      const {error}=await sb.rpc("admin_delete_flower",{p_id:b.dataset.deleteFlower});
+      if(error)return toast(error.message);await loadAdminFlowers();await loadData();toast("花種已刪除／停用");
+    }));
+  }
+  $("adminFlowerForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!profile?.is_admin)return toast("沒有管理員權限");
+    const category=$("adminFlowerCategory").value,month=$("adminFlowerMonth").value||null;
+    if(category!=="regular"&&!month)return toast("新花／副花必須設定所屬月份");
+    const args={p_id:$("adminFlowerId").value||null,p_name:$("adminFlowerName").value.trim(),p_color:$("adminFlowerColor").value,
+      p_nectar:Number($("adminNectar").value||0),p_petals:Number($("adminPetals").value||0),p_month_key:month,p_month_category:category,
+      p_is_active:$("adminFlowerActive").checked,p_sort_order:0};
+    const {error}=await sb.rpc("admin_save_flower",args);if(error)return toast(error.message);
+    $("adminFlowerForm").reset();$("adminFlowerId").value="";$("adminFlowerActive").checked=true;$("flowerEditorTitle").textContent="新增花種";
+    await loadAdminFlowers();await loadData();toast("花種已儲存；月份花種尚未發布");
+  });
+  $("resetFlowerFormBtn").addEventListener("click",()=>{$("adminFlowerForm").reset();$("adminFlowerId").value="";$("flowerEditorTitle").textContent="新增花種";});
+  $("reloadAdminFlowersBtn").addEventListener("click",()=>{loadAdminFlowers();loadPublishedMonth();});
+  $("publishMonthBtn").addEventListener("click",async()=>{
+    if(!profile?.is_admin)return toast("沒有管理員權限");const month=$("adminMonth").value;
+    if(!month)return toast("請先選擇要發布的月份");
+    if(!confirm(`確定發布 ${month} 的新花／副花？前台將立即切換。`))return;
+    const {error}=await sb.rpc("admin_publish_flower_month",{p_month_key:month});if(error)return toast(error.message);
+    await loadPublishedMonth();await loadAdminFlowers();await loadData();toast(`${month} 已發布`);
+  });
+
   async function ensureAnonymousIdentity() {
     const {data:{session},error:sessionError}=await sb.auth.getSession();
     if(sessionError)throw sessionError;
@@ -263,7 +315,7 @@
       user=await ensureAnonymousIdentity();
       profile=await loadProfile();
       identityReady=true;
-      updateAccount();
+      updateAccount();adminVisible();
       if(!profile?.nickname) {
         $("nicknameInput").value="";
         $("nicknameDialog").showModal();
